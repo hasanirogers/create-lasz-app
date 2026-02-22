@@ -1,7 +1,7 @@
 {
   "name": "create-lasz-app",
   "version": "1.0.0",
-  "description": "",
+  "description": "A command line tool for creating LASZ apps",
   "main": "./dist/index.js",
   "scripts": {
     "build": "tsc",
