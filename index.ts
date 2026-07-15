@@ -6,14 +6,14 @@ import { execa } from 'execa';
 import * as p from '@clack/prompts';
 import color from 'picocolors';
 
-const repoMap: Record<string, string> = {
-  todo: 'https://github.com/hasanirogers/lasz-todo.git',
-  supabase: 'https://github.com/hasanirogers/lasz-todo.git',
+const repoMap: Record<string, { url: string; subdirectory?: string }> = {
+  none: { url: 'https://github.com/hasanirogers/lasz.git', subdirectory: 'apps/supabase' },
+  supabase: { url: 'https://github.com/hasanirogers/lasz.git', subdirectory: 'apps/supabase' },
 };
 
-const flavors = [
-  { value: 'todo', label: 'Todo' },
-  { value: 'supabase', label: 'Todo (with Supabase configured)' },
+const system = [
+  { value: 'none', label: 'No system integration' },
+  { value: 'supabase', label: 'Superbase integration' },
 ];
 
 async function init() {
@@ -29,26 +29,26 @@ async function init() {
             if (!value) return 'Please enter a path';
           },
         }),
-      flavor: () =>
+      system: () =>
         p.select({
-          message: 'Pick a flavor',
-          options: flavors,
+          message: 'Pick a system',
+          options: system,
         }),
       // Conditionally ask for Supabase credentials
      supabaseProjectID: ({ results }) =>
-        results.flavor === 'supabase'
+        results.system === 'supabase'
           ? p.text({
               message: 'Enter your Supabase Project ID:',
             })
           : Promise.resolve(undefined),
       supabaseAnonKey: ({ results }) =>
-        results.flavor === 'supabase'
+        results.system === 'supabase'
           ? p.text({
               message: 'Enter your Supabase Anon key:',
             })
           : Promise.resolve(undefined),
       supabaseServiceRoleKey: ({ results }) =>
-        results.flavor === 'supabase'
+        results.system === 'supabase'
           ? p.text({
               message: 'Enter your Supabase Service Role Key:',
             })
@@ -64,13 +64,44 @@ async function init() {
 
   const s = p.spinner();
   const root = path.resolve(process.cwd(), project.path);
-  const repoUrl = repoMap[project.flavor as keyof typeof repoMap];
+  const repoConfig = repoMap[project.system as keyof typeof repoMap];
+  const repoUrl = repoConfig.url;
 
-  s.start(`Cloning ${project.flavor} template...`);
+  // Check if directory already exists
+  if (fs.existsSync(root)) {
+    const shouldContinue = await p.confirm({
+      message: `Directory ${project.path} already exists. Overwrite?`,
+    });
+    if (!shouldContinue) {
+      p.cancel('Operation cancelled.');
+      process.exit(0);
+    }
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+
+  s.start(`Cloning ${project.system} template...`);
 
   try {
     // 1. Clone
     await execa('git', ['clone', '--depth', '1', repoUrl, root]);
+
+    // 2. If subdirectory specified, move its contents to root and delete rest
+    if (repoConfig.subdirectory) {
+      const subDir = path.join(root, repoConfig.subdirectory);
+      const files = fs.readdirSync(subDir);
+      for (const file of files) {
+        fs.renameSync(path.join(subDir, file), path.join(root, file));
+      }
+      // Delete everything except the moved files
+      const rootFiles = fs.readdirSync(root);
+      for (const file of rootFiles) {
+        const filePath = path.join(root, file);
+        // Skip files that were moved from subdirectory
+        if (!files.includes(file)) {
+          fs.rmSync(filePath, { recursive: true, force: true });
+        }
+      }
+    }
 
     // 2. Cleanup Git
     const gitFolder = path.join(root, '.git');
@@ -79,7 +110,7 @@ async function init() {
     }
 
     // 3. Generate .env file for Supabase
-    if (project.flavor === 'supabase') {
+    if (project.system === 'supabase') {
       const envContent = [
         `SUPABASE_PROJECT_ID=${project.supabaseProjectID || ''}`,
         `SUPABASE_ANON_KEY=${project.supabaseAnonKey || ''}`,
@@ -104,7 +135,7 @@ async function init() {
       'Next steps:'
     );
 
-    p.outro(`Be lazy my friend and go build ${color.magenta(project.flavor)}!`);
+    p.outro(`Be lazy my friend and go build ${color.magenta(project.system)}!`);
   } catch (err) {
     s.stop(color.red('Uh oh. We ran into an issue scaffolding the project.'));
     console.error(err);
