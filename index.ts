@@ -9,11 +9,13 @@ import color from 'picocolors';
 const repoMap: Record<string, { url: string; subdirectory?: string }> = {
   none: { url: 'https://github.com/hasanirogers/lasz.git', subdirectory: 'apps/supabase' },
   supabase: { url: 'https://github.com/hasanirogers/lasz.git', subdirectory: 'apps/supabase' },
+  woocommerce: { url: 'https://github.com/hasanirogers/lasz.git', subdirectory: 'apps/woocommerce' }
 };
 
-const system = [
+const systems = [
   { value: 'none', label: 'No system integration' },
-  { value: 'supabase', label: 'Superbase integration' },
+  { value: 'supabase', label: 'Superbase' },
+  { value: 'woocommerce', label: 'WooCommerce' }
 ];
 
 async function init() {
@@ -32,27 +34,48 @@ async function init() {
       system: () =>
         p.select({
           message: 'Pick a system',
-          options: system,
+          options: systems,
         }),
       // Conditionally ask for Supabase credentials
-     supabaseProjectID: ({ results }) =>
-        results.system === 'supabase'
-          ? p.text({
-              message: 'Enter your Supabase Project ID:',
-            })
-          : Promise.resolve(undefined),
-      supabaseAnonKey: ({ results }) =>
-        results.system === 'supabase'
-          ? p.text({
-              message: 'Enter your Supabase Anon key:',
-            })
-          : Promise.resolve(undefined),
-      supabaseServiceRoleKey: ({ results }) =>
-        results.system === 'supabase'
-          ? p.text({
-              message: 'Enter your Supabase Service Role Key:',
-            })
-          : Promise.resolve(undefined),
+      supabaseProjectID: ({ results }) =>
+          results.system === 'supabase'
+            ? p.text({
+                message: 'Enter your Supabase Project ID:',
+              })
+            : Promise.resolve(undefined),
+        supabaseAnonKey: ({ results }) =>
+          results.system === 'supabase'
+            ? p.text({
+                message: 'Enter your Supabase Anon key:',
+              })
+            : Promise.resolve(undefined),
+        supabaseServiceRoleKey: ({ results }) =>
+          results.system === 'supabase'
+            ? p.text({
+                message: 'Enter your Supabase Service Role Key:',
+              })
+            : Promise.resolve(undefined),
+        // Conditionally ask for WooCommerce credentials
+        apiURL: ({ results }) =>
+          results.system === 'woocommerce'
+            ? p.text({
+                message: 'Enter your WooCommerce API URL:',
+                placeholder: 'https://apiwoocommerce.belasz.dev',
+                defaultValue: 'https://apiwoocommerce.belasz.dev',
+              })
+            : Promise.resolve(undefined),
+        stripeKey: ({ results }) =>
+          results.system === 'woocommerce'
+            ? p.text({
+                message: 'Enter your public Stripe Key:',
+              })
+            : Promise.resolve(undefined),
+        senderKey: ({ results }) =>
+          results.system === 'woocommerce'
+            ? p.text({
+                message: 'Enter your private Sender key:',
+              })
+            : Promise.resolve(undefined),
     },
     {
       onCancel: () => {
@@ -109,12 +132,22 @@ async function init() {
       fs.rmSync(gitFolder, { recursive: true, force: true });
     }
 
-    // 3. Generate .env file for Supabase
+    // 3. Generate .env files
     if (project.system === 'supabase') {
       const envContent = [
         `SUPABASE_PROJECT_ID=${project.supabaseProjectID || ''}`,
         `SUPABASE_ANON_KEY=${project.supabaseAnonKey || ''}`,
         `SUPABASE_SERVICE_ROLE_KEY=${project.supabaseServiceRoleKey || ''}`,
+      ].join('\n');
+
+      fs.writeFileSync(path.join(root, '.env'), envContent);
+    }
+
+    if (project.system === 'woocommerce') {
+      const envContent = [
+        `PUBLIC_API_URL=${project.apiURL || ''}`,
+        `PUBLIC_STRIPE_KEY=${project.stripeKey || ''}`,
+        `SENDER_API_KEY=${project.senderKey || ''}`,
       ].join('\n');
 
       fs.writeFileSync(path.join(root, '.env'), envContent);
