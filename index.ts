@@ -7,7 +7,7 @@ import * as p from '@clack/prompts';
 import color from 'picocolors';
 
 const repoMap: Record<string, { url: string; subdirectory?: string }> = {
-  none: { url: 'https://github.com/hasanirogers/lasz.git', subdirectory: 'apps/supabase' },
+  none: { url: 'https://github.com/hasanirogers/lasz.git', subdirectory: 'apps/none' },
   supabase: { url: 'https://github.com/hasanirogers/lasz.git', subdirectory: 'apps/supabase' },
   woocommerce: { url: 'https://github.com/hasanirogers/lasz.git', subdirectory: 'apps/woocommerce' }
 };
